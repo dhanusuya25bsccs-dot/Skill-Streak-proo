@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
+import 'auth_service.dart';
 import 'validation.dart';
 
 void main() => runApp(const SkillStreakApp());
@@ -115,13 +116,41 @@ class _AuthScreenState extends State<AuthScreen> {
       _message(emailError ?? passwordError!);
       return;
     }
-    if (signup && name.text.trim().isEmpty) {
-      _message('Enter your name.');
+    final auth = AuthService(widget.store.prefs);
+    final result = signup
+        ? await auth.signup(name: name.text, email: email.text, password: password.text)
+        : await auth.login(email: email.text, password: password.text);
+    _message(result.message);
+    if (result.success) widget.onSignedIn();
+  }
+
+  Future<void> forgotPassword() async {
+    final resetEmail = TextEditingController(text: email.text);
+    final resetPassword = TextEditingController();
+    final shouldReset = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reset password'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: resetEmail, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
+          const SizedBox(height: 10),
+          TextField(controller: resetPassword, obscureText: true, decoration: const InputDecoration(labelText: 'New password')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Reset')),
+        ],
+      ),
+    );
+    if (shouldReset != true) return;
+    final emailError = FormValidation.email(resetEmail.text);
+    final passwordError = FormValidation.password(resetPassword.text);
+    if (emailError != null || passwordError != null) {
+      _message(emailError ?? passwordError!);
       return;
     }
-    await widget.store.prefs.setString('profile_name', name.text.trim().isEmpty ? 'Creative Learner' : name.text.trim());
-    await widget.store.prefs.setString('profile_email', email.text.trim());
-    widget.onSignedIn();
+    final result = await AuthService(widget.store.prefs).resetPassword(email: resetEmail.text, newPassword: resetPassword.text);
+    _message(result.message);
   }
 
   void _message(String text) {
@@ -167,17 +196,24 @@ class _AuthScreenState extends State<AuthScreen> {
                   Text(signup ? 'Create your creative account' : 'Welcome back', style: Theme.of(context).textTheme.headlineMedium),
                   const SizedBox(height: 28),
                   if (signup) ...[
-                    TextField(controller: name, decoration: const InputDecoration(prefixIcon: Icon(Icons.person_outline), labelText: 'Full name')),
+                    TextField(key: const Key('signup_name'), controller: name, decoration: const InputDecoration(prefixIcon: Icon(Icons.person_outline), labelText: 'Full name')),
                     const SizedBox(height: 12),
                   ],
+                  TextField(
+                    key: const Key('auth_email'),
+                    controller: email,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: const InputDecoration(prefixIcon: Icon(Icons.email_outlined), labelText: 'Email'),
+                  ),
                   const SizedBox(height: 12),
-                  TextField(controller: password, obscureText: obscure, decoration: InputDecoration(
+                  TextField(key: const Key('auth_password'), controller: password, obscureText: obscure, decoration: InputDecoration(
                     prefixIcon: const Icon(Icons.lock_outline),
                     labelText: 'Password',
                     suffixIcon: IconButton(onPressed: () => setState(() => obscure = !obscure), icon: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined)),
                   )),
                   if (!signup)
-                    Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _message('Password reset instructions will be sent to your email.'), child: const Text('Forgot password?'))),
+                    Align(alignment: Alignment.centerRight, child: TextButton(onPressed: forgotPassword, child: const Text('Forgot password?'))),
                   const SizedBox(height: 10),
                   FilledButton(onPressed: submit, style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)), child: Text(signup ? 'Create account' : 'Log in')),
                   TextButton(onPressed: () => setState(() => signup = !signup), child: Text(signup ? 'Already have an account? Log in' : 'New here? Create account')),

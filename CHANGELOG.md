@@ -6,6 +6,12 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ## [Unreleased] - 2026-12-29
 
+- Fixed signup so the Email field is visible and submission uses matching email/password validation.
+- Added a SharedPreferences-backed auth service with SHA-256 password hashes for signup, login, reset, and logout.
+- Added signup and login widget/service tests; 5 tests pass and static analysis reports no issues.
+- Rebuilt and verified the release APK and web build.
+- APK SHA-256: `7D5067237E31EAAA7C95D0342C64CD7B27583D3AA74F9D66ACD48C87C5553BF0`.
+
 - Added complete Flutter SkillStreak MVP for Android and web.
 - Implemented local authentication, dashboard, skills CRUD, timer, journal, media, timeline, calendar, analytics, badges, and portfolio.
 - Verified `flutter analyze`, `flutter test`, web release build, and Android release APK build.
